@@ -1,17 +1,20 @@
--- Скрипт для Redis: получение всех ключей активных сессий
--- (В Redis ключи сессий обычно выглядят как "session:uuid")
+-- Скрипт для Redis: получение списка логинов по активным сессиям.
+-- В нашей архитектуре ключ сессии имеет вид "session:<uuid>",
+-- а значение (Hash) содержит данные пользователя (login, role).
 
-local keys = redis.call('KEYS', 'session:*')
-local result = {}
+local session_keys = redis.call('KEYS', 'session:*')
+local active_users = {}
 
--- Проходимся по всем найденным сессиям
-for i, key in ipairs(keys) do
-    -- В твоей системе значение сессии - это user_id
-    local user_id = redis.call('GET', key)
-    if user_id then
-        -- Формируем строку: "session_id -> user_id"
-        table.insert(result, key .. " -> user_id: " .. user_id)
+for i, key in ipairs(session_keys) do
+    -- Достаем логин и роль из хэша сессии
+    local user_data = redis.call('HMGET', key, 'login', 'role')
+    local login = user_data[1]
+    local role = user_data[2]
+    
+    -- Если логин найден, добавляем в итоговый список
+    if login then
+        table.insert(active_users, key .. " | login: " .. login .. " | role: " .. role)
     end
 end
 
-return result
+return active_users
